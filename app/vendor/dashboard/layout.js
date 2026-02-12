@@ -36,6 +36,11 @@ export default function DashboardLayout({ children }) {
                     return;
                 }
 
+                if (data.status !== "APPROVED") {
+                    router.push("/vendor/login?error=not_approved");
+                    return;
+                }
+
                 setVendor(data);
             } catch (error) {
                 console.error("Auth check error:", error);
@@ -90,11 +95,11 @@ export default function DashboardLayout({ children }) {
     return (
         <div className="min-h-screen bg-slate-50">
             {/* Navigation */}
-            <Sidebar />
+            <Sidebar vendor={vendor} />
 
             {/* Main Content Area */}
             <div className="pl-72 flex flex-col min-h-screen">
-                <Navbar />
+                <Navbar vendor={vendor} />
 
                 <main className="flex-1 p-8 overflow-y-auto">
                     <motion.div

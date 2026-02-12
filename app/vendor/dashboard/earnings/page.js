@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState, useEffect } from "react";
 import {
     IndianRupee,
     ArrowUpRight,
@@ -15,7 +15,8 @@ import {
     Clock,
     ChevronRight,
     TrendingDown,
-    Info
+    Info,
+    Loader2
 } from "lucide-react";
 import {
     BarChart,
@@ -27,22 +28,50 @@ import {
     ResponsiveContainer,
     Cell
 } from "recharts";
-
-const monthlyEarnings = [
-    { month: "Oct", amount: 124000 },
-    { month: "Nov", amount: 156000 },
-    { month: "Dec", amount: 189000 },
-    { month: "Jan", amount: 245000 },
-];
-
-const transactions = [
-    { id: "#STL-9921", date: "Jan 12, 2026", type: "Settlement", status: "Completed", amount: "₹1,24,500", acc: "HDFC ****9921" },
-    { id: "#STL-9842", date: "Jan 05, 2026", type: "Settlement", status: "Completed", amount: "₹85,200", acc: "HDFC ****9921" },
-    { id: "#COM-1201", date: "Jan 01, 2026", type: "Platform Fee", status: "Deducted", amount: "-₹12,450", acc: "System" },
-    { id: "#STL-9712", date: "Dec 28, 2025", type: "Settlement", status: "Completed", amount: "₹1,42,000", acc: "HDFC ****9921" },
-];
+import axios from "axios";
+import toast from "react-hot-toast";
 
 export default function EarningsPage() {
+    const [summary, setSummary] = useState(null);
+    const [history, setHistory] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [vendor, setVendor] = useState(null);
+
+    useEffect(() => {
+        const fetchData = async () => {
+            try {
+                setLoading(true);
+                const [summaryRes, historyRes, profileRes] = await Promise.all([
+                    axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/vendor/earnings/summary`, { withCredentials: true }),
+                    axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/vendor/earnings/history`, { withCredentials: true }),
+                    axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/vendor/profile`, { withCredentials: true })
+                ]);
+                setSummary(summaryRes.data);
+                setHistory(historyRes.data);
+                setVendor(profileRes.data);
+            } catch (error) {
+                console.error("Error fetching earnings data:", error);
+                toast.error("Failed to load earnings summary.");
+            } finally {
+                setLoading(false);
+            }
+        };
+        fetchData();
+    }, []);
+
+    if (loading) {
+        return (
+            <div className="flex items-center justify-center min-h-[60vh]">
+                <Loader2 className="w-10 h-10 text-secondary animate-spin" />
+            </div>
+        );
+    }
+
+    // Mock chart data based on summary for visualization
+    const chartData = [
+        { month: "Current", amount: summary?.totalRevenue || 0 },
+    ];
+
     return (
         <div className="space-y-8">
             {/* Header */}
@@ -71,9 +100,9 @@ export default function EarningsPage() {
                             <span className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Payout Balance</span>
                         </div>
                         <div>
-                            <p className="text-4xl font-black italic">₹1,48,500</p>
-                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-2 flex items-center gap-1.5 line-through">
-                                Next Settlement: Jan 15, 2026
+                            <p className="text-4xl font-black italic">₹{summary?.pendingPayout.toLocaleString()}</p>
+                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-2 flex items-center gap-1.5">
+                                Settlement logic: Automatic
                             </p>
                         </div>
                         <button className="w-full bg-white text-primary py-4 rounded-2xl font-black text-xs uppercase tracking-widest transition-transform active:scale-95 shadow-xl shadow-black/20">
@@ -90,12 +119,12 @@ export default function EarningsPage() {
                                 <TrendingUp className="w-5 h-5" />
                             </div>
                             <div className="flex items-center gap-1 text-[10px] font-black text-success italic bg-green-50 px-2 py-0.5 rounded-full">
-                                <ArrowUpRight className="w-3 h-3" /> +18.4%
+                                <ArrowUpRight className="w-3 h-3" /> Live
                             </div>
                         </div>
                         <div>
                             <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Gross Revenue</p>
-                            <p className="text-2xl font-black text-primary italic mt-1 font-sans">₹28,54,000</p>
+                            <p className="text-2xl font-black text-primary italic mt-1 font-sans">₹{summary?.totalRevenue.toLocaleString()}</p>
                         </div>
                         <div className="mt-4 pt-4 border-t border-slate-50">
                             <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none">Total Sales (LTM)</p>
@@ -108,12 +137,12 @@ export default function EarningsPage() {
                                 <TrendingDown className="w-5 h-5" />
                             </div>
                             <div className="flex items-center gap-1 text-[10px] font-black text-danger italic bg-red-50 px-2 py-0.5 rounded-full">
-                                5.0% Fixed
+                                10% Fixed
                             </div>
                         </div>
                         <div>
                             <p className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Marketplace Fee</p>
-                            <p className="text-2xl font-black text-primary italic mt-1 font-sans">₹1,42,700</p>
+                            <p className="text-2xl font-black text-primary italic mt-1 font-sans">₹{summary?.totalCommission.toLocaleString()}</p>
                         </div>
                         <div className="mt-4 pt-4 border-t border-slate-50 flex items-center gap-2">
                             <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Platform commission</p>
@@ -130,13 +159,13 @@ export default function EarningsPage() {
                         <h3 className="text-lg font-black text-primary italic leading-none">Earnings Trends</h3>
                         <div className="flex gap-2">
                             <div className="flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-100 italic text-[10px] font-bold text-slate-500">
-                                Monthly Growth
+                                Current Performance
                             </div>
                         </div>
                     </div>
                     <div className="h-64 w-full">
                         <ResponsiveContainer width="100%" height="100%">
-                            <BarChart data={monthlyEarnings}>
+                            <BarChart data={chartData}>
                                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                                 <XAxis dataKey="month" stroke="#94a3b8" fontSize={10} fontWeight={800} axisLine={false} tickLine={false} />
                                 <YAxis stroke="#94a3b8" fontSize={10} fontWeight={800} axisLine={false} tickLine={false} tickFormatter={(value) => `₹${value / 1000}k`} />
@@ -146,9 +175,7 @@ export default function EarningsPage() {
                                     itemStyle={{ color: "#fff", fontWeight: 800, fontSize: "12px" }}
                                 />
                                 <Bar dataKey="amount" radius={[8, 8, 0, 0]}>
-                                    {monthlyEarnings.map((entry, index) => (
-                                        <Cell key={`cell-${index}`} fill={index === 3 ? '#2563EB' : '#E2E8F0'} />
-                                    ))}
+                                    <Cell fill='#2563EB' />
                                 </Bar>
                             </BarChart>
                         </ResponsiveContainer>
@@ -161,8 +188,10 @@ export default function EarningsPage() {
                         <div className="p-4 rounded-2xl border border-slate-100 bg-slate-50 flex items-center gap-4">
                             <div className="bg-white p-3 rounded-xl shadow-sm"><Building className="w-6 h-6 text-primary" /></div>
                             <div className="flex-1">
-                                <p className="text-xs font-black text-primary">HDFC Bank Ltd.</p>
-                                <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-0.5">**** 9921 • CURRENT ACC</p>
+                                <p className="text-xs font-black text-primary">{vendor?.bankDetails?.bankName || "No Bank Added"}</p>
+                                <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest mt-0.5">
+                                    **** {vendor?.bankDetails?.accountNumber?.slice(-4) || "0000"} • CURRENT ACC
+                                </p>
                             </div>
                             <button className="text-[10px] font-black text-secondary hover:underline tracking-widest">CHANGE</button>
                         </div>
@@ -174,20 +203,13 @@ export default function EarningsPage() {
                             </div>
                         </div>
                     </div>
-                    <div className="mt-8">
-                        <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3">Recent Settlement ID</p>
-                        <div className="flex items-center justify-between group cursor-pointer">
-                            <span className="text-sm font-black text-primary italic group-hover:text-secondary transition-colors">#STL-9921</span>
-                            <ArrowUpRight className="w-4 h-4 text-slate-300 group-hover:text-secondary group-hover:-translate-y-0.5 group-hover:translate-x-0.5 transition-all" />
-                        </div>
-                    </div>
                 </div>
             </div>
 
             {/* Settlement History Table */}
             <div className="dashboard-card bg-white overflow-hidden">
                 <div className="p-8 border-b border-slate-100 flex items-center justify-between">
-                    <h3 className="text-lg font-black text-primary italic">Statement History</h3>
+                    <h3 className="text-lg font-black text-primary italic">Transaction History</h3>
                     <div className="flex gap-2">
                         <button className="p-2 border border-slate-200 rounded-lg text-slate-400 hover:text-primary transition-all"><Filter className="w-4 h-4" /></button>
                     </div>
@@ -196,39 +218,40 @@ export default function EarningsPage() {
                     <table className="w-full text-left">
                         <thead className="bg-slate-50 text-[10px] font-black uppercase tracking-widest text-slate-400">
                             <tr>
-                                <th className="px-8 py-5">Transaction ID</th>
+                                <th className="px-8 py-5">Order ID</th>
                                 <th className="px-4 py-5">Type</th>
                                 <th className="px-4 py-5">Date</th>
-                                <th className="px-4 py-5">Destination</th>
-                                <th className="px-4 py-5 text-right">Amount</th>
+                                <th className="px-4 py-5 text-right">Commission (10%)</th>
+                                <th className="px-4 py-5 text-right">Net Earning</th>
                                 <th className="px-8 py-5 text-right">Status</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
-                            {transactions.map((tx) => (
-                                <tr key={tx.id} className="hover:bg-slate-50/50 transition-colors group text-sm">
-                                    <td className="px-8 py-5 font-black text-primary italic">{tx.id}</td>
-                                    <td className="px-4 py-5 font-bold text-slate-600 uppercase text-[10px] tracking-widest">{tx.type}</td>
-                                    <td className="px-4 py-5 text-slate-500 font-medium">{tx.date}</td>
-                                    <td className="px-4 py-5 text-slate-500 font-medium italic">{tx.acc}</td>
-                                    <td className={`px-4 py-5 text-right font-black italic ${tx.amount.startsWith('-') ? "text-danger" : "text-primary"}`}>{tx.amount}</td>
-                                    <td className="px-8 py-5 text-right">
-                                        <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest ${tx.status === "Completed" ? "bg-green-100 text-success" :
-                                                tx.status === "Deducted" ? "bg-red-100 text-danger" :
-                                                    "bg-slate-100 text-slate-400"
-                                            }`}>
-                                            {tx.status}
-                                        </span>
-                                    </td>
+                            {history.length === 0 ? (
+                                <tr>
+                                    <td colSpan="6" className="px-8 py-10 text-center text-slate-400 font-bold italic">No transactions found.</td>
                                 </tr>
-                            ))}
+                            ) : (
+                                history.map((tx, idx) => (
+                                    <tr key={idx} className="hover:bg-slate-50/50 transition-colors group text-sm">
+                                        <td className="px-8 py-5 font-black text-primary italic">{tx.orderId}</td>
+                                        <td className="px-4 py-5 font-bold text-slate-600 uppercase text-[10px] tracking-widest">Sale</td>
+                                        <td className="px-4 py-5 text-slate-500 font-medium">{new Date(tx.date).toLocaleDateString()}</td>
+                                        <td className="px-4 py-5 text-right font-black text-danger italic">-₹{tx.commissionAmount.toLocaleString()}</td>
+                                        <td className="px-4 py-5 text-right font-black text-primary italic">₹{tx.vendorEarning.toLocaleString()}</td>
+                                        <td className="px-8 py-5 text-right">
+                                            <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest ${tx.status === "delivered" ? "bg-green-100 text-success" :
+                                                tx.status === "cancelled" ? "bg-red-100 text-danger" :
+                                                    "bg-slate-100 text-slate-400"
+                                                }`}>
+                                                {tx.status}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                ))
+                            )}
                         </tbody>
                     </table>
-                </div>
-                <div className="p-6 bg-slate-50 text-center">
-                    <button className="text-[10px] font-black text-secondary uppercase tracking-widest hover:underline flex items-center gap-2 mx-auto">
-                        Load More History <ChevronRight className="w-3 h-3" />
-                    </button>
                 </div>
             </div>
         </div>

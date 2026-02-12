@@ -12,7 +12,7 @@ import {
     Menu
 } from "lucide-react";
 
-export default function Navbar() {
+export default function Navbar({ vendor }) {
     return (
         <header className="h-20 bg-white border-b border-slate-200 sticky top-0 z-40 px-8 flex items-center justify-between shadow-sm">
             {/* Search & Stats Mini */}
@@ -28,20 +28,14 @@ export default function Navbar() {
                 <div className="hidden lg:flex items-center gap-4 bg-slate-50 px-4 py-2 rounded-xl border border-slate-100">
                     <div className="flex items-center gap-2">
                         <TrendingUp className="w-4 h-4 text-success" />
-                        <span className="text-xs font-black text-primary italic">₹1,24,500</span>
+                        <span className="text-xs font-black text-primary italic">EYEY PARTNER</span>
                     </div>
-                    <div className="h-3 w-[1px] bg-slate-200"></div>
-                    <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">Today's Earnings</span>
                 </div>
             </div>
 
             {/* Actions */}
             <div className="flex items-center gap-3">
-                <button className="p-2.5 bg-slate-50 hover:bg-slate-100 rounded-xl text-slate-500 transition-all relative">
-                    <Globe className="w-5 h-5" />
-                </button>
-
-                <button className="p-2.5 bg-slate-50 hover:bg-slate-100 rounded-xl text-slate-500 transition-all relative">
+                <button title="Notifications" className="p-2.5 bg-slate-50 hover:bg-slate-100 rounded-xl text-slate-500 transition-all relative">
                     <Bell className="w-5 h-5" />
                     <span className="absolute top-2 right-2 w-2 h-2 bg-danger rounded-full border-2 border-white animate-pulse"></span>
                 </button>
@@ -53,7 +47,7 @@ export default function Navbar() {
                         <ShieldCheck className="w-5 h-5 text-white" />
                     </div>
                     <div className="text-left hidden sm:block">
-                        <p className="text-xs font-black text-primary italic">Ray-Ban Support</p>
+                        <p className="text-xs font-black text-primary italic truncate max-w-[120px]">{vendor?.businessName || "Vendor Account"}</p>
                         <p className="text-[9px] text-slate-500 font-bold uppercase tracking-tighter">Verified Official</p>
                     </div>
                     <ChevronDown className="w-4 h-4 text-slate-400" />

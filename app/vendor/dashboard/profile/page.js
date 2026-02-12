@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState, useEffect } from "react";
 import {
     Building2,
     MapPin,
@@ -13,11 +13,89 @@ import {
     CheckCircle2,
     AlertTriangle,
     FileText,
-    ChevronRight
+    ChevronRight,
+    Loader2
 } from "lucide-react";
 import { motion } from "framer-motion";
+import axios from "axios";
+import toast from "react-hot-toast";
 
 export default function ProfilePage() {
+    const [vendor, setVendor] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [isSaving, setIsSaving] = useState(false);
+    const [formData, setFormData] = useState({
+        businessName: "",
+        officialWebsite: "",
+        address: "",
+        mobile: "",
+        bankDetails: {
+            bankName: "",
+            ifscCode: "",
+            accountNumber: ""
+        }
+    });
+
+    useEffect(() => {
+        fetchProfile();
+    }, []);
+
+    const fetchProfile = async () => {
+        try {
+            setLoading(true);
+            const response = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/vendor/profile`, {
+                withCredentials: true
+            });
+            setVendor(response.data);
+            setFormData({
+                businessName: response.data.businessName || "",
+                officialWebsite: response.data.officialWebsite || "",
+                address: response.data.address || "",
+                mobile: response.data.mobile || "",
+                bankDetails: {
+                    bankName: response.data.bankDetails?.bankName || "",
+                    ifscCode: response.data.bankDetails?.ifscCode || "",
+                    accountNumber: response.data.bankDetails?.accountNumber || ""
+                }
+            });
+        } catch (error) {
+            console.error("Error fetching profile:", error);
+            toast.error("Failed to load profile data.");
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleSave = async () => {
+        try {
+            setIsSaving(true);
+            await axios.put(`${process.env.NEXT_PUBLIC_API_URL}/api/vendor/profile`, {
+                mobile: formData.mobile,
+                address: formData.address,
+                // In this UI, bank details are disabled, but we keep the logic ready
+            }, {
+                withCredentials: true
+            });
+            toast.success("Profile updated successfully!");
+            fetchProfile();
+        } catch (error) {
+            console.error("Error saving profile:", error);
+            toast.error("Failed to save profile.");
+        } finally {
+            setIsSaving(false);
+        }
+    };
+
+    if (loading) {
+        return (
+            <div className="flex items-center justify-center min-h-[60vh]">
+                <Loader2 className="w-10 h-10 text-secondary animate-spin" />
+            </div>
+        );
+    }
+
+    const initials = vendor?.businessName?.split(" ").map(n => n[0]).join("").substring(0, 2).toUpperCase() || "VN";
+
     return (
         <div className="space-y-8">
             {/* Header */}
@@ -33,7 +111,7 @@ export default function ProfilePage() {
                         <div className="relative inline-block group">
                             <div className="w-32 h-32 rounded-[2rem] bg-gradient-to-br from-secondary to-accent p-1">
                                 <div className="w-full h-full bg-white rounded-[1.8rem] flex items-center justify-center font-black text-4xl text-primary italic overflow-hidden">
-                                    <span className="group-hover:opacity-0 transition-opacity">RB</span>
+                                    <span className="group-hover:opacity-0 transition-opacity">{initials}</span>
                                 </div>
                             </div>
                             <button className="absolute bottom-0 right-0 bg-primary text-white p-3 rounded-2xl shadow-xl hover:scale-110 active:scale-95 transition-all">
@@ -41,22 +119,22 @@ export default function ProfilePage() {
                             </button>
                         </div>
                         <div>
-                            <h2 className="text-xl font-black text-primary italic leading-none">Ray-Ban India</h2>
-                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mt-2">Luxottica Group Vendor</p>
+                            <h2 className="text-xl font-black text-primary italic leading-none">{vendor?.businessName}</h2>
+                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mt-2">{vendor?.ownerName || "Authorized Vendor"}</p>
                         </div>
                         <div className="pt-6 border-t border-slate-50 space-y-4">
                             <div className="flex justify-between items-center text-[10px] font-black uppercase tracking-widest">
                                 <span className="text-slate-400">Merchant Category</span>
-                                <span className="text-primary italic">Premium Eyewear</span>
+                                <span className="text-primary italic">General Merchant</span>
                             </div>
                             <div className="flex justify-between items-center text-[10px] font-black uppercase tracking-widest">
                                 <span className="text-slate-400">Onboarding Date</span>
-                                <span className="text-primary italic">Dec 12, 2025</span>
+                                <span className="text-primary italic">{new Date(vendor?.createdAt).toLocaleDateString()}</span>
                             </div>
                         </div>
                         <div className="bg-success/5 p-4 rounded-2xl border border-success/10 flex items-center gap-3">
                             <ShieldCheck className="w-5 h-5 text-success" />
-                            <span className="text-[10px] font-black text-success uppercase tracking-widest">Verified Multi-Vendor</span>
+                            <span className="text-[10px] font-black text-success uppercase tracking-widest">{vendor?.status} VENDOR</span>
                         </div>
                     </div>
 
@@ -90,26 +168,45 @@ export default function ProfilePage() {
                                 <div className="bg-secondary/10 p-3 rounded-2xl text-secondary"><Building2 className="w-6 h-6" /></div>
                                 <h3 className="text-xl font-black text-primary italic leading-none">Corporate Information</h3>
                             </div>
-                            <button className="btn-primary py-2 px-6 rounded-xl text-[10px] font-black uppercase tracking-widest text-white">Save Changes</button>
+                            <button
+                                onClick={handleSave}
+                                disabled={isSaving}
+                                className="btn-primary py-2 px-6 rounded-xl text-[10px] font-black uppercase tracking-widest text-white flex items-center gap-2"
+                            >
+                                {isSaving ? <Loader2 className="w-3 h-3 animate-spin" /> : "Save Changes"}
+                            </button>
                         </div>
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                             <div className="space-y-2">
                                 <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Registered Business Name</label>
-                                <input className="w-full px-4 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:ring-2 focus:ring-secondary/10 outline-none focus:border-secondary transition-all text-sm font-bold text-primary italic" defaultValue="Ray-Ban India Pvt. Ltd." />
+                                <input
+                                    className="w-full px-4 py-4 bg-slate-100 border border-slate-200 rounded-2xl outline-none text-sm font-bold text-slate-400 cursor-not-allowed"
+                                    value={formData.businessName}
+                                    readOnly
+                                />
                             </div>
                             <div className="space-y-2">
                                 <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Official Website</label>
                                 <div className="relative">
                                     <Globe className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-300" />
-                                    <input className="w-full pl-12 pr-4 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:ring-2 focus:ring-secondary/10 outline-none focus:border-secondary transition-all text-sm font-bold text-primary italic" defaultValue="www.rayban.india" />
+                                    <input
+                                        className="w-full pl-12 pr-4 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:ring-2 focus:ring-secondary/10 outline-none focus:border-secondary transition-all text-sm font-bold text-primary italic"
+                                        value={formData.officialWebsite}
+                                        onChange={(e) => setFormData({ ...formData, officialWebsite: e.target.value })}
+                                    />
                                 </div>
                             </div>
                             <div className="space-y-2 md:col-span-2">
                                 <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Warehouse / Return Address</label>
                                 <div className="relative">
                                     <MapPin className="absolute left-4 top-5 w-4 h-4 text-slate-300" />
-                                    <textarea rows="3" className="w-full pl-12 pr-4 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:ring-2 focus:ring-secondary/10 outline-none focus:border-secondary transition-all text-sm font-bold text-primary italic resize-none" defaultValue="Plot 42, DLF Cyber City, Sector 25, Gurgaon, HR - 122002"></textarea>
+                                    <textarea
+                                        rows="3"
+                                        className="w-full pl-12 pr-4 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:ring-2 focus:ring-secondary/10 outline-none focus:border-secondary transition-all text-sm font-bold text-primary italic resize-none"
+                                        value={formData.address}
+                                        onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+                                    ></textarea>
                                 </div>
                             </div>
                         </div>
@@ -125,15 +222,15 @@ export default function ProfilePage() {
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                             <div className="space-y-2">
                                 <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Bank Name</label>
-                                <input className="w-full px-4 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:ring-2 focus:ring-secondary-10 outline-none focus:border-secondary transition-all text-sm font-bold text-primary italic" defaultValue="HDFC Bank" disabled />
+                                <input className="w-full px-4 py-4 bg-slate-100 border border-slate-200 rounded-2xl text-sm font-bold text-slate-400 italic" value={formData.bankDetails.bankName} disabled />
                             </div>
                             <div className="space-y-2">
                                 <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">IFSC Code</label>
-                                <input className="w-full px-4 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:ring-2 focus:ring-secondary-10 outline-none focus:border-secondary transition-all text-sm font-bold text-primary italic" defaultValue="HDFC0001221" disabled />
+                                <input className="w-full px-4 py-4 bg-slate-100 border border-slate-200 rounded-2xl text-sm font-bold text-slate-400 italic" value={formData.bankDetails.ifscCode} disabled />
                             </div>
                             <div className="space-y-2 md:col-span-2">
                                 <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Account Number</label>
-                                <input className="w-full px-4 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:ring-2 focus:ring-secondary-10 outline-none focus:border-secondary transition-all text-sm font-bold text-primary italic" defaultValue="******** 9921" disabled />
+                                <input className="w-full px-4 py-4 bg-slate-100 border border-slate-200 rounded-2xl text-sm font-bold text-slate-400 italic" value={`******** ${formData.bankDetails.accountNumber.slice(-4)}`} disabled />
                             </div>
                         </div>
 

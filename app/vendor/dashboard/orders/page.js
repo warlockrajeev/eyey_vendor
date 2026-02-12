@@ -1,42 +1,72 @@
 "use client";
 
-import React, { useState } from "react";
+import { useState, useEffect } from "react";
+import axios from "axios";
+import { toast } from "react-hot-toast";
 import {
     Search,
-    Filter,
-    MoreVertical,
-    Eye,
+    ShoppingCart,
     Package,
-    Truck,
-    CheckCircle2,
     Clock,
-    AlertCircle,
-    ChevronLeft,
-    ChevronRight,
-    Download,
-    Calendar,
-    ExternalLink,
-    X,
-    ShoppingCart
+    CheckCircle2,
+    Truck
 } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
 
-const orders = [
-    { id: "#ORD-9921", customer: "Amrit Singh", date: "Jan 12, 2026", status: "Processing", amount: "₹8,500", items: 1, tracking: null },
-    { id: "#ORD-9918", customer: "Sarah Khan", date: "Jan 11, 2026", status: "Shipped", amount: "₹12,400", items: 2, tracking: "EY-TRK-7721" },
-    { id: "#ORD-9915", customer: "Rahul Verma", date: "Jan 10, 2026", status: "Delivered", amount: "₹6,200", items: 1, tracking: "EY-TRK-7715" },
-    { id: "#ORD-9912", customer: "Priya Das", date: "Jan 10, 2026", status: "Pending", amount: "₹4,500", items: 1, tracking: null },
-    { id: "#ORD-9908", customer: "Kevin Peter", date: "Jan 09, 2026", status: "Cancelled", amount: "₹18,900", items: 3, tracking: null },
-];
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+
+const STATUS_COLORS = {
+    pending: "bg-slate-100 text-slate-500",
+    confirmed: "bg-blue-100 text-blue-600",
+    processing: "bg-amber-100 text-warning",
+    shipped: "bg-blue-100 text-secondary",
+    delivered: "bg-green-100 text-success",
+    cancelled: "bg-red-100 text-danger",
+};
 
 export default function OrdersPage() {
-    const [showTrackingModal, setShowTrackingModal] = useState(false);
-    const [selectedOrder, setSelectedOrder] = useState(null);
+    const [orders, setOrders] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [searchTerm, setSearchTerm] = useState("");
+    const [updatingStatus, setUpdatingStatus] = useState("");
 
-    const openTrackingModal = (order) => {
-        setSelectedOrder(order);
-        setShowTrackingModal(true);
+    const fetchOrders = async () => {
+        try {
+            setLoading(true);
+            const res = await axios.get(`${API_URL}/api/vendor/orders`, { withCredentials: true });
+            setOrders(res.data);
+        } catch (error) {
+            console.error("Fetch orders error:", error);
+            toast.error("Failed to load orders");
+        } finally {
+            setLoading(false);
+        }
     };
+
+    useEffect(() => {
+        fetchOrders();
+    }, []);
+
+    const handleUpdateStatus = async (orderId, newStatus) => {
+        setUpdatingStatus(orderId);
+        try {
+            await axios.put(`${API_URL}/api/vendor/orders/${orderId}/status`,
+                { status: newStatus },
+                { withCredentials: true }
+            );
+            toast.success(`Order status updated to ${newStatus}`);
+            fetchOrders();
+        } catch (error) {
+            console.error("Update status error:", error);
+            toast.error(error.response?.data?.message || "Failed to update status");
+        } finally {
+            setUpdatingStatus("");
+        }
+    };
+
+    const filteredOrders = orders.filter(o =>
+        o._id.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        o.shippingAddress?.fullName?.toLowerCase().includes(searchTerm.toLowerCase())
+    );
 
     return (
         <div className="space-y-8">
@@ -46,167 +76,108 @@ export default function OrdersPage() {
                     <h1 className="text-3xl font-black text-primary leading-none mb-2 italic">Order Management</h1>
                     <p className="text-slate-500 font-bold text-sm tracking-wide uppercase">Track and fulfill customer requests</p>
                 </div>
-                <div className="flex bg-white p-1 rounded-xl border border-slate-200 shadow-sm">
-                    <button className="px-4 py-2 text-xs font-black uppercase tracking-widest text-primary bg-slate-50 rounded-lg">Real-time Orders</button>
-                    <button className="px-4 py-2 text-xs font-black uppercase tracking-widest text-slate-400 hover:text-primary transition-colors">Order History</button>
-                </div>
             </div>
 
             {/* Filters & Search */}
-            <div className="dashboard-card bg-white p-4 flex flex-col md:flex-row justify-between gap-4">
+            <div className="dashboard-card bg-white p-4 flex flex-col md:flex-row justify-between gap-4 border border-slate-100 shadow-sm">
                 <div className="relative flex-1 max-w-md">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                     <input
                         className="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-secondary/10 outline-none focus:border-secondary transition-all text-sm font-medium"
                         placeholder="Search by Order ID, Customer..."
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
                     />
-                </div>
-                <div className="flex gap-2">
-                    <div className="flex items-center gap-2 bg-slate-50 px-4 py-2 rounded-xl border border-slate-200">
-                        <Calendar className="w-4 h-4 text-slate-400" />
-                        <span className="text-xs font-bold text-slate-600">Jan 01 - Jan 12</span>
-                    </div>
-                    <button className="px-4 py-2 border border-slate-200 rounded-xl bg-white text-slate-600 text-xs font-bold flex items-center gap-2 hover:bg-slate-50 transition-all">
-                        <Filter className="w-4 h-4" /> Status
-                    </button>
                 </div>
             </div>
 
             {/* Orders Table */}
-            <div className="dashboard-card bg-white overflow-hidden">
+            <div className="dashboard-card bg-white overflow-hidden border border-slate-100 shadow-sm">
                 <div className="overflow-x-auto">
                     <table className="w-full text-left">
                         <thead className="bg-slate-50 text-[10px] font-black uppercase tracking-widest text-slate-400">
                             <tr>
                                 <th className="px-8 py-5">Order ID</th>
                                 <th className="px-4 py-5">Customer</th>
-                                <th className="px-4 py-5">Date</th>
-                                <th className="px-4 py-5">Amount</th>
+                                <th className="px-4 py-5">Items To Fulfill</th>
                                 <th className="px-4 py-5">Status</th>
-                                <th className="px-8 py-5 text-right">Actions</th>
+                                <th className="px-8 py-5 text-right">Action</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
-                            {orders.map((order) => (
-                                <tr key={order.id} className="hover:bg-slate-50/50 transition-colors group">
+                            {loading ? (
+                                <tr>
+                                    <td colSpan="5" className="px-8 py-20 text-center">
+                                        <Clock className="w-6 h-6 text-secondary animate-spin mx-auto" />
+                                        <p className="mt-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Loading orders...</p>
+                                    </td>
+                                </tr>
+                            ) : filteredOrders.length > 0 ? filteredOrders.map((order) => (
+                                <tr key={order._id} className="hover:bg-slate-50/50 transition-colors group">
                                     <td className="px-8 py-6">
                                         <div className="flex items-center gap-3">
                                             <div className="w-10 h-10 bg-slate-100 rounded-xl flex items-center justify-center shrink-0">
                                                 <ShoppingCart className="w-5 h-5 text-slate-400" />
                                             </div>
-                                            <p className="text-sm font-black text-primary italic">{order.id}</p>
+                                            <div className="min-w-0">
+                                                <p className="text-sm font-black text-primary italic truncate">#{order._id.slice(-6).toUpperCase()}</p>
+                                                <p className="text-[10px] text-slate-400 font-bold uppercase tracking-widest">{new Date(order.createdAt).toLocaleDateString()}</p>
+                                            </div>
                                         </div>
                                     </td>
                                     <td className="px-4 py-6">
                                         <div className="space-y-0.5">
-                                            <p className="text-sm font-bold text-slate-800">{order.customer}</p>
-                                            <p className="text-[10px] text-slate-400 font-bold uppercase tracking-tighter">{order.items} Item(s)</p>
+                                            <p className="text-sm font-bold text-slate-800">{order.shippingAddress?.fullName || "Guest Customer"}</p>
+                                            <p className="text-[10px] text-slate-400 font-bold uppercase tracking-tighter">{order.shippingAddress?.city}</p>
                                         </div>
                                     </td>
-                                    <td className="px-4 py-6 text-xs font-bold text-slate-500">{order.date}</td>
-                                    <td className="px-4 py-6 text-sm font-black text-primary italic">{order.amount}</td>
                                     <td className="px-4 py-6">
-                                        <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest inline-flex items-center gap-1.5 ${order.status === "Processing" ? "bg-amber-100 text-warning" :
-                                            order.status === "Shipped" ? "bg-blue-100 text-secondary" :
-                                                order.status === "Delivered" ? "bg-green-100 text-success" :
-                                                    order.status === "Cancelled" ? "bg-red-100 text-danger" :
-                                                        "bg-slate-100 text-slate-500"
-                                            }`}>
-                                            {order.status === "Delivered" && <CheckCircle2 className="w-3 h-3" />}
-                                            {order.status === "Processing" && <Clock className="w-3 h-3" />}
-                                            {order.status === "Shipped" && <Truck className="w-3 h-3" />}
+                                        <div className="flex flex-col gap-1">
+                                            {order.items.map((item, idx) => (
+                                                <p key={idx} className="text-xs font-bold text-slate-600 italic">
+                                                    {item.quantity}x {item.name}
+                                                </p>
+                                            ))}
+                                        </div>
+                                    </td>
+                                    <td className="px-4 py-6">
+                                        <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest inline-flex items-center gap-1.5 ${STATUS_COLORS[order.status] || "bg-slate-100 text-slate-500"}`}>
+                                            {order.status === "delivered" && <CheckCircle2 className="w-3 h-3" />}
+                                            {order.status === "shipped" && <Truck className="w-3 h-3" />}
                                             {order.status}
                                         </span>
                                     </td>
                                     <td className="px-8 py-6 text-right">
                                         <div className="flex items-center justify-end gap-2">
-                                            <button
-                                                onClick={() => openTrackingModal(order)}
-                                                title="Update Tracking"
-                                                className="p-2 bg-slate-50 hover:bg-secondary/10 rounded-lg text-slate-400 hover:text-secondary transition-all"
-                                            >
-                                                <Truck className="w-4 h-4" />
-                                            </button>
-                                            <button
-                                                title="Download Invoice"
-                                                className="p-2 bg-slate-50 hover:bg-primary/10 rounded-lg text-slate-400 hover:text-primary transition-all"
-                                            >
-                                                <Download className="w-4 h-4" />
-                                            </button>
-                                            <button title="Order Details" className="p-2 bg-slate-50 hover:bg-slate-200 rounded-lg text-slate-400 hover:text-primary transition-all"><Eye className="w-4 h-4" /></button>
+                                            {order.status !== "cancelled" && order.status !== "delivered" && (
+                                                <select
+                                                    disabled={updatingStatus === order._id}
+                                                    onChange={(e) => handleUpdateStatus(order._id, e.target.value)}
+                                                    value={order.status}
+                                                    className="px-3 py-1.5 text-[10px] font-black uppercase tracking-widest bg-white border border-slate-200 rounded-lg outline-none focus:border-secondary transition-all cursor-pointer disabled:opacity-50"
+                                                >
+                                                    <option value="processing">Mark Processing</option>
+                                                    <option value="shipped">Mark Shipped</option>
+                                                    <option value="delivered">Mark Delivered</option>
+                                                </select>
+                                            )}
                                         </div>
                                     </td>
                                 </tr>
-                            ))}
+                            )) : (
+                                <tr>
+                                    <td colSpan="5" className="px-8 py-20 text-center">
+                                        <div className="w-12 h-12 bg-slate-50 rounded-2xl flex items-center justify-center mx-auto mb-3">
+                                            <Package className="w-6 h-6 text-slate-200" />
+                                        </div>
+                                        <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">No orders found</p>
+                                    </td>
+                                </tr>
+                            )}
                         </tbody>
                     </table>
                 </div>
             </div>
-
-            {/* Tracking Modal */}
-            <AnimatePresence>
-                {showTrackingModal && selectedOrder && (
-                    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
-                        <motion.div
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            exit={{ opacity: 0 }}
-                            onClick={() => setShowTrackingModal(false)}
-                            className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm"
-                        ></motion.div>
-                        <motion.div
-                            initial={{ scale: 0.95, opacity: 0, y: 20 }}
-                            animate={{ scale: 1, opacity: 1, y: 0 }}
-                            exit={{ scale: 0.95, opacity: 0, y: 20 }}
-                            className="relative w-full max-w-md bg-white rounded-3xl shadow-2xl p-8 space-y-8"
-                        >
-                            <div className="flex justify-between items-start">
-                                <div className="flex items-center gap-3">
-                                    <div className="bg-secondary/10 p-3 rounded-2xl text-secondary"><Truck className="w-6 h-6" /></div>
-                                    <div>
-                                        <h3 className="text-xl font-black text-primary italic leading-none">Shipment Details</h3>
-                                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1.5">For Order {selectedOrder.id}</p>
-                                    </div>
-                                </div>
-                                <button onClick={() => setShowTrackingModal(false)} className="p-2 hover:bg-slate-50 rounded-xl text-slate-400 transition-colors"><X className="w-5 h-5" /></button>
-                            </div>
-
-                            <div className="space-y-6">
-                                <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Couriers Partner</label>
-                                    <select className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-secondary/10 outline-none focus:border-secondary transition-all text-sm font-medium">
-                                        <option>Delhivery</option>
-                                        <option>BlueDart</option>
-                                        <option>Ecom Express</option>
-                                        <option>XpressBees</option>
-                                    </select>
-                                </div>
-                                <div className="space-y-2">
-                                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Tracking ID</label>
-                                    <input
-                                        className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-secondary/10 outline-none focus:border-secondary transition-all text-sm font-medium"
-                                        placeholder="Enter AWB or Tracking Number"
-                                        defaultValue={selectedOrder.tracking || ""}
-                                    />
-                                </div>
-                                <div className="p-4 bg-blue-50/50 rounded-2xl border border-blue-100/50">
-                                    <p className="text-[10px] text-secondary font-bold uppercase tracking-widest mb-2 flex items-center gap-2">
-                                        <AlertCircle className="w-3.5 h-3.5" /> Quick Note
-                                    </p>
-                                    <p className="text-xs text-slate-500 leading-relaxed font-medium italic">
-                                        Updating the tracking ID will automatically send a notification to <span className="text-primary font-bold">{selectedOrder.customer}</span> with the tracking link.
-                                    </p>
-                                </div>
-                            </div>
-
-                            <div className="flex gap-4">
-                                <button onClick={() => setShowTrackingModal(false)} className="flex-1 px-6 py-4 bg-slate-50 hover:bg-slate-100 text-slate-400 font-black text-xs uppercase tracking-widest rounded-2xl transition-all">Cancel</button>
-                                <button className="flex-1 btn-primary py-4 rounded-2xl text-white font-black text-xs uppercase tracking-widest shadow-xl shadow-secondary/20">Update Status</button>
-                            </div>
-                        </motion.div>
-                    </div>
-                )}
-            </AnimatePresence>
         </div>
     );
 }

@@ -34,14 +34,16 @@ const menuItems = [
     },
     { name: "Orders", icon: ShoppingCart, path: "/vendor/dashboard/orders" },
     { name: "Earnings", icon: IndianRupee, path: "/vendor/dashboard/earnings" },
-    { name: "Analytics", icon: BarChart3, path: "/vendor/dashboard/analytics" },
+    // { name: "Analytics", icon: BarChart3, path: "/vendor/dashboard/analytics" },
     { name: "Reviews", icon: Star, path: "/vendor/dashboard/reviews" },
     { name: "Profile", icon: UserCircle, path: "/vendor/dashboard/profile" },
-    { name: "Support", icon: LifeBuoy, path: "/vendor/dashboard/support" },
+    // { name: "Support", icon: LifeBuoy, path: "/vendor/dashboard/support" },
 ];
 
-export default function Sidebar() {
+export default function Sidebar({ vendor }) {
     const pathname = usePathname();
+
+    const initials = vendor?.businessName?.[0] || "V";
 
     return (
         <aside className="w-72 bg-primary h-screen fixed left-0 top-0 text-slate-300 flex flex-col z-50">
@@ -49,10 +51,10 @@ export default function Sidebar() {
             <div className="p-8 pb-10">
                 <div className="flex items-center gap-3">
                     <div className="bg-white/10 w-10 h-10 rounded-xl flex items-center justify-center border border-white/5">
-                        <span className="text-white font-black text-xl tracking-tighter italic">EY</span>
+                        <span className="text-white font-black text-xl tracking-tighter italic">{initials}</span>
                     </div>
                     <div className="flex flex-col">
-                        <span className="font-black text-2xl tracking-tighter text-white leading-none">EYEY</span>
+                        <span className="font-black text-2xl tracking-tighter text-white leading-none uppercase truncate max-w-[150px]">{vendor?.businessName?.split(' ')[0] || 'EYEY'}</span>
                         <span className="text-[10px] font-black uppercase tracking-[0.3em] text-secondary">Vendor Hub</span>
                     </div>
                 </div>
@@ -106,13 +108,19 @@ export default function Sidebar() {
             <div className="p-4 border-t border-white/5">
                 <div className="bg-white/5 rounded-2xl p-4 flex items-center gap-3">
                     <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-secondary to-accent flex items-center justify-center text-white font-black italic">
-                        RM
+                        {initials}
                     </div>
                     <div className="flex-1 min-w-0">
-                        <p className="text-xs font-black text-white truncate">Ray-Ban India</p>
+                        <p className="text-xs font-black text-white truncate">{vendor?.businessName || "Vendor Name"}</p>
                         <p className="text-[10px] text-slate-500 font-bold truncate tracking-wider">OFFICIAL VENDOR</p>
                     </div>
-                    <button className="text-slate-500 hover:text-danger hover:bg-danger/10 p-2 rounded-lg transition-all">
+                    <button
+                        onClick={() => {
+                            fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/vendor/logout`, { method: "POST", credentials: "include" })
+                                .finally(() => window.location.href = "/vendor/login");
+                        }}
+                        className="text-slate-500 hover:text-danger hover:bg-danger/10 p-2 rounded-lg transition-all"
+                    >
                         <LogOut className="w-4 h-4" />
                     </button>
                 </div>

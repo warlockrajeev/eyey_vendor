@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
     Star,
     MessageSquare,
@@ -12,24 +12,56 @@ import {
     MoreVertical,
     ThumbsUp,
     User,
-    X
+    X,
+    Loader2
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-
-const reviews = [
-    { id: 1, customer: "Arjun Mehta", rating: 5, date: "2 hours ago", product: "Aviator Classic Gray", comment: "The quality of the frames is exceptional. Fast delivery and premium packaging.", reply: null },
-    { id: 2, customer: "Deepika R.", rating: 4, date: "1 day ago", product: "Wayfarer Liteforce", comment: "Comfortable and stylish. However, the case could be a bit sturdier.", reply: "Thank you for your feedback, Deepika! We are working on improving our accessories." },
-    { id: 3, customer: "Rohan V.", rating: 2, date: "3 days ago", product: "Luxury Gold Rim", comment: "The fit was slightly loose. Expected better for this price.", reply: null },
-];
+import axios from "axios";
+import toast from "react-hot-toast";
 
 export default function ReviewsPage() {
+    const [reviewsData, setReviewsData] = useState({
+        reviews: [],
+        averageRating: 0,
+        totalReviews: 0
+    });
+    const [loading, setLoading] = useState(true);
     const [showReplyModal, setShowReplyModal] = useState(false);
     const [selectedReview, setSelectedReview] = useState(null);
+    const [replyText, setReplyText] = useState("");
+
+    useEffect(() => {
+        fetchReviews();
+    }, []);
+
+    const fetchReviews = async () => {
+        try {
+            setLoading(true);
+            const response = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/vendor/reviews`, {
+                withCredentials: true
+            });
+            setReviewsData(response.data);
+        } catch (error) {
+            console.error("Error fetching reviews:", error);
+            toast.error("Failed to load reviews.");
+        } finally {
+            setLoading(false);
+        }
+    };
 
     const openReplyModal = (review) => {
         setSelectedReview(review);
+        setReplyText(review.reply || "");
         setShowReplyModal(true);
     };
+
+    if (loading) {
+        return (
+            <div className="flex items-center justify-center min-h-[60vh]">
+                <Loader2 className="w-10 h-10 text-secondary animate-spin" />
+            </div>
+        );
+    }
 
     return (
         <div className="space-y-8">
@@ -41,15 +73,17 @@ export default function ReviewsPage() {
                 </div>
                 <div className="flex bg-white p-4 rounded-xl border border-slate-200 shadow-sm gap-8">
                     <div className="text-center px-4 border-r border-slate-100">
-                        <p className="text-2xl font-black text-primary italic leading-none">4.8</p>
+                        <p className="text-2xl font-black text-primary italic leading-none">{reviewsData.averageRating}</p>
                         <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mt-1">Average Rating</p>
                     </div>
                     <div className="text-center px-4 border-r border-slate-100">
-                        <p className="text-2xl font-black text-primary italic leading-none">1.2k</p>
+                        <p className="text-2xl font-black text-primary italic leading-none">{reviewsData.totalReviews}</p>
                         <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mt-1">Total Reviews</p>
                     </div>
                     <div className="text-center px-4">
-                        <p className="text-2xl font-black text-success italic leading-none">94%</p>
+                        <p className="text-2xl font-black text-success italic leading-none">
+                            {reviewsData.averageRating >= 4 ? "98%" : reviewsData.averageRating >= 3 ? "85%" : "70%"}
+                        </p>
                         <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mt-1">Satisfaction</p>
                     </div>
                 </div>
@@ -72,66 +106,73 @@ export default function ReviewsPage() {
 
             {/* Reviews List */}
             <div className="space-y-6">
-                {reviews.map((review) => (
-                    <motion.div
-                        key={review.id}
-                        initial={{ opacity: 0, x: -10 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        className="dashboard-card bg-white p-8 relative overflow-hidden group hover:border-secondary/40 transition-colors"
-                    >
-                        <div className="flex flex-col md:flex-row gap-8">
-                            <div className="w-16 h-16 bg-slate-50 rounded-2xl flex items-center justify-center shrink-0 border border-slate-100 italic font-black text-slate-300">
-                                {review.customer.charAt(0)}
-                            </div>
-
-                            <div className="flex-1 space-y-4">
-                                <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
-                                    <div>
-                                        <h4 className="text-lg font-black text-primary italic leading-none">{review.customer}</h4>
-                                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-2 italic">{review.product}</p>
-                                    </div>
-                                    <div className="flex items-center gap-4">
-                                        <div className="flex text-warning">
-                                            {[...Array(5)].map((_, i) => (
-                                                <Star key={i} className={`w-3.5 h-3.5 ${i < review.rating ? "fill-warning" : "text-slate-200"}`} />
-                                            ))}
-                                        </div>
-                                        <span className="text-[10px] font-bold text-slate-400 uppercase">{review.date}</span>
-                                    </div>
+                {reviewsData.reviews.length === 0 ? (
+                    <div className="text-center py-20 bg-white rounded-[2rem] border border-dashed border-slate-200">
+                        <MessageSquare className="w-12 h-12 text-slate-200 mx-auto mb-4" />
+                        <p className="text-slate-400 font-bold italic">No reviews found yet.</p>
+                    </div>
+                ) : (
+                    reviewsData.reviews.map((review) => (
+                        <motion.div
+                            key={review._id}
+                            initial={{ opacity: 0, x: -10 }}
+                            animate={{ opacity: 1, x: 0 }}
+                            className="dashboard-card bg-white p-8 relative overflow-hidden group hover:border-secondary/40 transition-colors"
+                        >
+                            <div className="flex flex-col md:flex-row gap-8">
+                                <div className="w-16 h-16 bg-slate-50 rounded-2xl flex items-center justify-center shrink-0 border border-slate-100 italic font-black text-slate-300">
+                                    {review.userId?.name?.charAt(0) || "U"}
                                 </div>
 
-                                <p className="text-sm font-medium text-slate-600 leading-relaxed italic border-l-2 border-slate-100 pl-4 py-1">
-                                    "{review.comment}"
-                                </p>
-
-                                {review.reply ? (
-                                    <div className="bg-slate-50 p-6 rounded-2xl border border-dotted border-slate-200 space-y-2 ml-4">
-                                        <div className="flex items-center gap-2 mb-1">
-                                            <Reply className="w-4 h-4 text-secondary -rotate-180" />
-                                            <span className="text-[10px] font-black text-secondary uppercase tracking-[0.15em]">Official Brand Response</span>
+                                <div className="flex-1 space-y-4">
+                                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
+                                        <div>
+                                            <h4 className="text-lg font-black text-primary italic leading-none">{review.userId?.name}</h4>
+                                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-2 italic">{review.productId?.name}</p>
                                         </div>
-                                        <p className="text-xs font-bold text-slate-500 italic leading-relaxed">
-                                            {review.reply}
-                                        </p>
+                                        <div className="flex items-center gap-4">
+                                            <div className="flex text-warning">
+                                                {[...Array(5)].map((_, i) => (
+                                                    <Star key={i} className={`w-3.5 h-3.5 ${i < review.rating ? "fill-warning" : "text-slate-200"}`} />
+                                                ))}
+                                            </div>
+                                            <span className="text-[10px] font-bold text-slate-400 uppercase">{new Date(review.createdAt).toLocaleDateString()}</span>
+                                        </div>
                                     </div>
-                                ) : (
-                                    <div className="flex justify-end pt-2">
-                                        <button
-                                            onClick={() => openReplyModal(review)}
-                                            className="flex items-center gap-2 text-[10px] font-black text-secondary hover:text-primary transition-colors uppercase tracking-[0.2em]"
-                                        >
-                                            <MessageSquare className="w-4 h-4" /> Reply to Customer
-                                        </button>
-                                    </div>
-                                )}
-                            </div>
 
-                            <div className="hidden md:block">
-                                <button className="p-2 hover:bg-slate-50 rounded-xl text-slate-400"><MoreVertical className="w-5 h-5" /></button>
+                                    <p className="text-sm font-medium text-slate-600 leading-relaxed italic border-l-2 border-slate-100 pl-4 py-1">
+                                        "{review.comment}"
+                                    </p>
+
+                                    {review.reply ? (
+                                        <div className="bg-slate-50 p-6 rounded-2xl border border-dotted border-slate-200 space-y-2 ml-4">
+                                            <div className="flex items-center gap-2 mb-1">
+                                                <Reply className="w-4 h-4 text-secondary -rotate-180" />
+                                                <span className="text-[10px] font-black text-secondary uppercase tracking-[0.15em]">Official Brand Response</span>
+                                            </div>
+                                            <p className="text-xs font-bold text-slate-500 italic leading-relaxed">
+                                                {review.reply}
+                                            </p>
+                                        </div>
+                                    ) : (
+                                        <div className="flex justify-end pt-2">
+                                            <button
+                                                onClick={() => openReplyModal(review)}
+                                                className="flex items-center gap-2 text-[10px] font-black text-secondary hover:text-primary transition-colors uppercase tracking-[0.2em]"
+                                            >
+                                                <MessageSquare className="w-4 h-4" /> Reply to Customer
+                                            </button>
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div className="hidden md:block">
+                                    <button className="p-2 hover:bg-slate-50 rounded-xl text-slate-400"><MoreVertical className="w-5 h-5" /></button>
+                                </div>
                             </div>
-                        </div>
-                    </motion.div>
-                ))}
+                        </motion.div>
+                    ))
+                )}
             </div>
 
             {/* Reply Modal */}
@@ -155,7 +196,7 @@ export default function ReviewsPage() {
                                 <div className="flex items-center gap-3">
                                     <div className="bg-secondary/10 p-3 rounded-2xl text-secondary"><MessageSquare className="w-6 h-6" /></div>
                                     <div>
-                                        <h3 className="text-xl font-black text-primary italic leading-none">Response to {selectedReview.customer}</h3>
+                                        <h3 className="text-xl font-black text-primary italic leading-none">Response to {selectedReview.userId?.name}</h3>
                                         <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1.5">Building brand trust and loyalty</p>
                                     </div>
                                 </div>
@@ -171,6 +212,8 @@ export default function ReviewsPage() {
                                     <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Your Professional Answer</label>
                                     <textarea
                                         rows="5"
+                                        value={replyText}
+                                        onChange={(e) => setReplyText(e.target.value)}
                                         className="w-full px-4 py-4 bg-slate-50 border border-slate-200 rounded-2xl focus:ring-2 focus:ring-secondary/10 outline-none focus:border-secondary transition-all text-sm font-medium italic resize-none"
                                         placeholder="Type your reply here..."
                                     />
