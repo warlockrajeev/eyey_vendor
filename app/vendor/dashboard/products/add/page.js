@@ -25,6 +25,7 @@ export default function AddProductPage() {
     const [loading, setLoading] = useState(false);
     const [images, setImages] = useState([]);
     const [previews, setPreviews] = useState([]);
+    const [tryOnImage, setTryOnImage] = useState(null);
 
     const [formData, setFormData] = useState({
         name: "",
@@ -74,6 +75,10 @@ export default function AddProductPage() {
             images.forEach(image => {
                 data.append("images", image);
             });
+
+            if (tryOnImage) {
+                data.append("tryOnImage", tryOnImage);
+            }
 
             await axios.post(`${API_URL}/api/vendor/products`, data, {
                 withCredentials: true,
@@ -252,6 +257,43 @@ export default function AddProductPage() {
                                 )}
                             </div>
                             <p className="text-[9px] font-medium text-slate-400 text-center uppercase tracking-widest">Minimal 2 High-Res images 1:1 ratio</p>
+
+                            {/* Virtual Try-On Asset */}
+                            <div className="border-t border-slate-100 pt-6 mt-6 space-y-4">
+                                <div className="flex items-center gap-1.5">
+                                    <Maximize2 className="w-4 h-4 text-secondary" />
+                                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Virtual Try-On Frame Image (Transparent PNG)</label>
+                                </div>
+                                
+                                <div className="flex flex-col items-center justify-center">
+                                    {tryOnImage ? (
+                                        <div className="relative w-full aspect-video bg-slate-900 rounded-2xl border border-slate-800 p-4 flex flex-col items-center justify-center gap-2 group">
+                                            <img src={URL.createObjectURL(tryOnImage)} className="h-24 object-contain" />
+                                            <button
+                                                type="button"
+                                                onClick={() => setTryOnImage(null)}
+                                                className="px-3 py-1 bg-red-650 hover:bg-red-700 text-white text-xs font-black rounded-lg uppercase tracking-wider transition-colors shadow-md"
+                                            >
+                                                Remove Frame
+                                            </button>
+                                        </div>
+                                    ) : (
+                                        <label className="w-full aspect-video bg-slate-50 border-2 border-dashed border-slate-200 rounded-2xl flex flex-col items-center justify-center cursor-pointer hover:border-secondary transition-all group">
+                                            <Plus className="w-6 h-6 text-slate-300 group-hover:text-secondary group-hover:scale-110 transition-all" />
+                                            <span className="text-[9px] font-black text-slate-400 uppercase mt-2">Upload Try-On PNG</span>
+                                            <input 
+                                                type="file" 
+                                                accept="image/png" 
+                                                className="hidden" 
+                                                onChange={(e) => {
+                                                    const file = e.target.files[0];
+                                                    if (file) setTryOnImage(file);
+                                                }} 
+                                            />
+                                        </label>
+                                    )}
+                                </div>
+                            </div>
                         </div>
                     </section>
 
